@@ -586,7 +586,9 @@ test('ending a drag without selection releases the clone and keeps edits on the 
         id: 'clone',
         sprite: {clones: [{id: 'original'}]},
         startDrag: () => {},
-        stopDrag: () => { stopped++; }
+        stopDrag: () => {
+            stopped++;
+        }
     };
     vm.runtime.targets = [editing, clone];
     vm.editingTarget = editing;
