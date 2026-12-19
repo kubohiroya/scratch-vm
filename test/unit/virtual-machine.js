@@ -577,6 +577,29 @@ test('drag IO redirect', () => {
     assert.strictEqual(sprite2Info[1], 'sprite2 info 2');
 });
 
+test('ending a drag without selection releases the clone and keeps edits on the current target', () => {
+    const vm = new VirtualMachine();
+    const updates = [];
+    const editing = {id: 'editing', postSpriteInfo: info => updates.push(info)};
+    let stopped = 0;
+    const clone = {
+        id: 'clone',
+        sprite: {clones: [{id: 'original'}]},
+        startDrag: () => {},
+        stopDrag: () => {
+            stopped++;
+        }
+    };
+    vm.runtime.targets = [editing, clone];
+    vm.editingTarget = editing;
+    vm.setEditingTarget = () => assert.fail('dragging must not switch the workspace');
+    vm.startDrag(clone.id);
+    vm.stopDrag(clone.id, false);
+    assert.strictEqual(stopped, 1);
+    vm.postSpriteInfo({x: 10});
+    assert.deepStrictEqual(updates, [{x: 10}]);
+});
+
 test('select original after dragging clone', () => {
     const vm = new VirtualMachine();
     let newEditingTargetId = null;
