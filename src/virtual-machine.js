@@ -1917,12 +1917,14 @@ class VirtualMachine extends EventEmitter {
     /**
      * Remove a target from a drag state, so blocks may begin affecting X/Y position again
      * @param {string} targetId The id for the target to remove from the drag state
+     * @param {boolean} [selectTarget=true] Whether to select the dragged sprite for editing
      */
-    stopDrag (targetId) {
+    stopDrag (targetId, selectTarget = true) {
         const target = this.runtime.getTargetById(targetId);
         if (target) {
             this._dragTarget = null;
             target.stopDrag();
+            if (!selectTarget) return;
             this.setEditingTarget(target.sprite && target.sprite.clones[0] ?
                 target.sprite.clones[0].id : target.id);
         }
