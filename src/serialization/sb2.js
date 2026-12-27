@@ -178,7 +178,6 @@ const parseBlockList = function (blockList, addBroadcastMsg, getVariableId, exte
     let previousBlock = null; // For setting next.
     for (let i = 0; i < blockList.length; i++) {
         const block = blockList[i];
-        // eslint-disable-next-line no-use-before-define
         const parsedBlockAndComments = parseBlock(block, addBroadcastMsg, getVariableId,
             extensions, parseState, comments, commentIndex);
         const parsedBlock = parsedBlockAndComments[0];
@@ -351,7 +350,6 @@ const parseMonitorObject = (object, runtime, targets, extensions) => {
 
     // Create var id getter to make block naming/parsing easier, variables already created.
     const getVariableId = generateVariableIdGetter(target.id, false);
-    // eslint-disable-next-line no-use-before-define
     const [block, _] = parseBlock(
         [object.cmd, object.param], // Scratch 2 monitor blocks only have one param.
         null, // `addBroadcastMsg`, not needed for monitor blocks.
@@ -1316,6 +1314,34 @@ const parseBlock = function (sb2block, addBroadcastMsg, getVariableId, extension
         // Create a new block and input metadata.
         const inputUid = uid();
         const inputName = 'custom_block';
+        const argumentInputs = {};
+        const argumentReporters = parseProcedureArgMap(procData[0])
+            .slice(1)
+            .map((arg, i) => {
+                const reporterId = uid();
+                argumentInputs[arg.inputName] = {
+                    name: arg.inputName,
+                    block: reporterId,
+                    shadow: reporterId
+                };
+                return {
+                    id: reporterId,
+                    opcode: arg.inputOp === 'boolean' ?
+                        'argument_reporter_boolean' :
+                        'argument_reporter_string_number',
+                    inputs: {},
+                    fields: {
+                        VALUE: {
+                            name: 'VALUE',
+                            value: procData[1][i]
+                        }
+                    },
+                    next: null,
+                    parent: inputUid,
+                    shadow: true,
+                    children: []
+                };
+            });
         activeBlock.inputs[inputName] = {
             name: inputName,
             block: inputUid,
@@ -1324,11 +1350,11 @@ const parseBlock = function (sb2block, addBroadcastMsg, getVariableId, extension
         activeBlock.children = [{
             id: inputUid,
             opcode: 'procedures_prototype',
-            inputs: {},
+            inputs: argumentInputs,
             fields: {},
             next: null,
             shadow: true,
-            children: [],
+            children: argumentReporters,
             mutation: {
                 tagName: 'mutation',
                 proccode: procData[0], // e.g., "abc %n %b %s"

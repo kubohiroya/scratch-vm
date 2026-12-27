@@ -1,6 +1,7 @@
 // @ts-check
 
 const Cast = require('../util/cast');
+const Color = require('../util/color');
 const StringUtil = require('../util/string-util');
 const BlockType = require('../extension-support/block-type');
 const Variable = require('../engine/variable');
@@ -19,8 +20,6 @@ const oldCompilerCompatiblity = require('./old-compiler-compatibility.js');
 /**
  * @fileoverview Generate intermediate representations from Scratch blocks.
  */
-
-/* eslint-disable max-len */
 
 const SCALAR_TYPE = '';
 const LIST_TYPE = 'list';
@@ -909,10 +908,16 @@ class ScriptTreeGenerator {
                 param: this.descendInputOfBlock(block, 'COLOR_PARAM').toType(InputType.STRING),
                 value: this.descendInputOfBlock(block, 'VALUE').toType(InputType.NUMBER)
             });
-        case 'pen_setPenColorToColor':
-            return new IntermediateStackBlock(StackOpcode.PEN_COLOR_SET, {
-                color: this.descendInputOfBlock(block, 'COLOR')
-            });
+        case 'pen_setPenColorToColor': {
+            const color = this.descendInputOfBlock(block, 'COLOR');
+            if (color.opcode === InputOpcode.CONSTANT && `${color.inputs.value}`.startsWith('#')) {
+                const rgb = Cast.toRgbColorObject(color.inputs.value);
+                return new IntermediateStackBlock(StackOpcode.PEN_COLOR_SET, {
+                    color: this.createConstantInput(Color.rgbToDecimal(rgb))
+                });
+            }
+            return new IntermediateStackBlock(StackOpcode.PEN_COLOR_SET, {color});
+        }
         case 'pen_setPenHueToNumber':
             return new IntermediateStackBlock(StackOpcode.PEN_COLOR_HUE_SET_LEGACY, {
                 hue: this.descendInputOfBlock(block, 'HUE').toType(InputType.NUMBER)
@@ -1244,6 +1249,9 @@ class ScriptTreeGenerator {
             }
         }
 
+        // Compiled scripts might want to use this new variable.
+        target.runtime.resetAllCaches();
+
         return {
             scope: 'target',
             // If the given ID was null, this won't match the .id property of the Variable object.
@@ -1528,14 +1536,14 @@ class IRGenerator {
 
         // Compile any required procedures.
         // As procedures can depend on other procedures, this process may take several iterations.
-        const procedureTreeCache = this.blocks._cache.compiledProcedures;
+        const procedureTreeCache = this.blocks._cache.intermediateProcedures;
         while (this.proceduresToCompile.size > 0) {
             this.compilingProcedures = this.proceduresToCompile;
             this.proceduresToCompile = new Map();
 
             for (const [procedureVariant, definitionId] of this.compilingProcedures.entries()) {
-                if (procedureTreeCache[procedureVariant]) {
-                    const result = procedureTreeCache[procedureVariant];
+                if (procedureTreeCache.has(procedureVariant)) {
+                    const result = procedureTreeCache.get(procedureVariant);
                     this.procedures[procedureVariant] = result;
                     this.addProcedureDependencies(result.dependedProcedures);
                 } else {
@@ -1545,7 +1553,7 @@ class IRGenerator {
                     if (isWarp) generator.enableWarp();
                     const compiledProcedure = this.generateScriptTree(generator, definitionId);
                     this.procedures[procedureVariant] = compiledProcedure;
-                    procedureTreeCache[procedureVariant] = compiledProcedure;
+                    procedureTreeCache.set(procedureVariant, compiledProcedure);
                 }
             }
         }

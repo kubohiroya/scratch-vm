@@ -259,7 +259,7 @@ class Runtime extends EventEmitter {
          * This is a two-step lookup: package name first, then primitive name.
          * @type {Object.<string, Function>}
          */
-        this._primitives = {};
+        this._primitives = Object.create(null);
 
         /**
          * Map to look up all block information by extended opcode.
@@ -273,14 +273,14 @@ class Runtime extends EventEmitter {
          * Keys are opcode for hat, values are metadata objects.
          * @type {Object.<string, Object>}
          */
-        this._hats = {};
+        this._hats = Object.create(null);
 
         /**
          * Map of opcode to information about whether the block's return value should be interpreted
          * for control flow purposes.
          * @type {Record<string, {conditional: boolean}>}
          */
-        this._flowing = {};
+        this._flowing = Object.create(null);
 
         /**
          * A list of script block IDs that were glowing during the previous frame.
@@ -319,7 +319,7 @@ class Runtime extends EventEmitter {
          * @type {object}
          * @private
          */
-        this.monitorBlockInfo = {};
+        this.monitorBlockInfo = Object.create(null);
 
         /**
          * Ordered map of all monitors, which are MonitorRecord objects.
@@ -1019,7 +1019,7 @@ class Runtime extends EventEmitter {
                 }
                 // Collect monitored from package.
                 if (packageObject.getMonitored) {
-                    this.monitorBlockInfo = Object.assign({}, this.monitorBlockInfo, packageObject.getMonitored());
+                    Object.assign(this.monitorBlockInfo, packageObject.getMonitored());
                 }
 
                 this.compilerRegisterExtension(packageName, packageObject);
@@ -1086,6 +1086,9 @@ class Runtime extends EventEmitter {
         this._blockInfo.push(categoryInfo);
 
         this._fillExtensionCategory(categoryInfo, extensionInfo);
+
+        // Compiled scripts might want to use these new blocks.
+        this.resetAllCaches();
 
         for (const fieldTypeName in categoryInfo.customFieldTypes) {
             if (Object.prototype.hasOwnProperty.call(extensionInfo.customFieldTypes, fieldTypeName)) {
@@ -1499,7 +1502,6 @@ class Runtime extends EventEmitter {
                 alt: '*', // TODO remove this since we don't use collapsed blocks in scratch
                 flip_rtl: true
             }];
-            ++outLineNum;
         }
 
         const mutation = blockInfo.isDynamic ? `<mutation blockInfo="${xmlEscape(JSON.stringify(blockInfo))}"/>` : '';
@@ -1977,7 +1979,6 @@ class Runtime extends EventEmitter {
             // We do still want to preserve every asset having a unique ID.
             const originalCreateAsset = storage.createAsset;
             let assetIdCounter = 0;
-            // eslint-disable-next-line no-unused-vars
             storage.createAsset = function packagedCreateAsset (assetType, dataFormat, data, assetId, generateId) {
                 if (!assetId) {
                     assetId = (++assetIdCounter).toString();
@@ -2353,6 +2354,10 @@ class Runtime extends EventEmitter {
         if (target.isStage && !this._stageTarget) {
             this._stageTarget = target;
         }
+        if (target.isOriginal) {
+            // Compiled scripts may have outdated cross-target references.
+            this.resetAllCaches();
+        }
     }
 
     /**
@@ -2423,6 +2428,10 @@ class Runtime extends EventEmitter {
         });
         if (this._stageTarget === disposingTarget) {
             this._stageTarget = null;
+        }
+        if (disposingTarget.isOriginal) {
+            // Compiled scripts may have outdated cross-target references.
+            this.resetAllCaches();
         }
     }
 
@@ -2768,7 +2777,6 @@ class Runtime extends EventEmitter {
         }
     }
 
-    // eslint-disable-next-line no-unused-vars
     setInEditor (inEditor) {
         // no-op
     }
@@ -2826,7 +2834,6 @@ class Runtime extends EventEmitter {
             const ID = 'a-b';
             let blockInfo = this._blockInfo.find(i => i.id === ID);
             if (!blockInfo) {
-                // eslint-disable-next-line max-len
                 const ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><path d="M14.92 1.053A13.835 13.835 0 0 0 1.052 14.919v18.162a13.835 13.835 0 0 0 13.866 13.866h18.162a13.835 13.835 0 0 0 13.866-13.866V14.919A13.835 13.835 0 0 0 33.081 1.053zm16.6 12.746L41.72 24 31.52 34.201l-3.276-3.275L35.17 24l-6.926-6.926Zm-15.116.073 3.278 3.278L12.83 24l6.926 6.926L16.48 34.2 6.28 24Z" style="fill:#29beb8;fill-opacity:1;stroke:none;stroke-width:1.51371;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"/></svg>';
                 blockInfo = {
                     id: ID,
@@ -3386,6 +3393,8 @@ class Runtime extends EventEmitter {
         const variable = Variable.create(optVarId || uid(), newName, varType);
         const stage = this.getTargetForStage();
         stage.variables[variable.id] = variable;
+        // Compiled scripts might want to use this new variable.
+        this.resetAllCaches();
         return variable;
     }
 
