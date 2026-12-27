@@ -38,6 +38,12 @@ class RenderedTarget extends Target {
         this.drawableID = null;
 
         /**
+         * The renderer's Drawable for drawableID.
+         * @type {Drawable|null}
+         */
+        this._drawable = null;
+
+        /**
          * Drag state of this rendered target. If true, x/y position can't be
          * changed by blocks.
          * @type {boolean}
@@ -177,6 +183,7 @@ class RenderedTarget extends Target {
     initDrawable (layerGroup) {
         if (this.renderer) {
             this.drawableID = this.renderer.createDrawable(layerGroup);
+            this._drawable = this.renderer._allDrawables[this.drawableID] || null;
         }
         // If we're a clone, start the hats.
         if (!this.isOriginal) {
@@ -187,10 +194,8 @@ class RenderedTarget extends Target {
     }
 
     get audioPlayer () {
-        /* eslint-disable no-console */
         console.warn('get audioPlayer deprecated, please update to use .sprite.soundBank methods');
         console.warn(new Error('stack for debug').stack);
-        /* eslint-enable no-console */
         const bank = this.sprite.soundBank;
         const audioPlayerProxy = {
             playSound: soundId => bank.play(this, soundId)
@@ -265,14 +270,17 @@ class RenderedTarget extends Target {
         if (this.dragging && !force) return;
         const oldX = this.x;
         const oldY = this.y;
-        if (this.renderer) {
-            const position = this.runtime.runtimeOptions.fencing ?
-                this.renderer.getFencedPositionOfDrawable(this.drawableID, [x, y]) :
-                [x, y];
-            this.x = position[0];
-            this.y = position[1];
-
-            this.renderer.updateDrawablePosition(this.drawableID, position);
+        const drawable = this._drawable;
+        if (drawable) {
+            if (!this.runtime.runtimeOptions.fencing || drawable.isProvablyUnfenced(x, y)) {
+                this.x = x;
+                this.y = y;
+            } else {
+                const position = this.renderer.getFencedPositionOfDrawable(this.drawableID, [x, y]);
+                this.x = position[0];
+                this.y = position[1];
+            }
+            drawable.setPosition(this.x, this.y);
             if (this.visible) {
                 this.emitVisualChange();
                 this.runtime.requestRedraw();
@@ -483,6 +491,7 @@ class RenderedTarget extends Target {
         const oldName = this.getCostumes()[costumeIndex].name;
         const newUnusedName = StringUtil.unusedName(newName, usedNames);
         this.getCostumes()[costumeIndex].name = newUnusedName;
+        this.sprite.costumeIndex_ = null;
 
         if (this.isStage) {
             // Since this is a backdrop, go through all targets and
@@ -585,13 +594,7 @@ class RenderedTarget extends Target {
      * @return {number} Index of the named costume, or -1 if not present.
      */
     getCostumeIndexByName (costumeName) {
-        const costumes = this.getCostumes();
-        for (let i = 0; i < costumes.length; i++) {
-            if (costumes[i].name === costumeName) {
-                return i;
-            }
-        }
-        return -1;
+        return this.sprite.getCostumeIndexByName(costumeName);
     }
 
     /**
@@ -1097,6 +1100,7 @@ class RenderedTarget extends Target {
             this.renderer.destroyDrawable(this.drawableID, this.isStage ?
                 StageLayering.BACKGROUND_LAYER :
                 StageLayering.SPRITE_LAYER);
+            this._drawable = null;
             if (this.visible) {
                 this.emitVisualChange();
                 this.runtime.requestRedraw();

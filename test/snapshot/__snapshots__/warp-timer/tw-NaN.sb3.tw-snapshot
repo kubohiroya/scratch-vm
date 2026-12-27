@@ -2,8 +2,8 @@
 // Input SHA-256: 7916f21ea252ad0887060c6eb7ade266b41077b30ed849ad33947e01e6f73514
 
 // Sprite1 script
-(function factoryXYZ(thread) { const target = thread.target; const runtime = target.runtime; const stage = runtime.getTargetForStage();
-return function funXYZ () {
+(function factoryXYZ(target, getProcedure, setFunction) { var runtime = target.runtime; var stage = runtime.getTargetForStage();
+setFunction(function funXYZ () {
 let t;
 runtime.ext_scratch3_looks._say("plan 21", target);
 if (!(("" + (0 / 0)).toLowerCase() === "0".toLowerCase())) {
@@ -57,10 +57,10 @@ runtime.ext_scratch3_looks._say("pass", target);
 if (((((t = (Math.log(-1) / Math.LN10)) === t ? t : 0) * 1) === 0)) {
 runtime.ext_scratch3_looks._say("pass", target);
 }
-if (((((t = (Math.round(Math.sin((Math.PI * (1 / 0)) / 180) * 1e10) / 1e10)) === t ? t : 0) * 1) === 0)) {
+if (((((t = sin((1 / 0))) === t ? t : 0) * 1) === 0)) {
 runtime.ext_scratch3_looks._say("pass", target);
 }
-if (((((t = (Math.round(Math.cos((Math.PI * (1 / 0)) / 180) * 1e10) / 1e10)) === t ? t : 0) * 1) === 0)) {
+if (((((t = cos((1 / 0))) === t ? t : 0) * 1) === 0)) {
 runtime.ext_scratch3_looks._say("pass", target);
 }
 if (((((t = tan((1 / 0))) === t ? t : 0) * 1) === 0)) {
@@ -71,4 +71,5 @@ runtime.ext_scratch3_looks._say("pass", target);
 }
 runtime.ext_scratch3_looks._say("end", target);
 retire(); return;
-}; })
+});
+})

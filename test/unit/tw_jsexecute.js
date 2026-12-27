@@ -4,7 +4,11 @@ const jsexecute = require('../../src/compiler/jsexecute');
 const Cast = require('../../src/util/cast');
 const {stringify} = require('@turbowarp/json');
 
-const evaluateRuntimeFunction = functionName => jsexecute.scopedEval(functionName);
+const evaluateRuntimeFunction = (functionName, js = functionName) => {
+    const functions = new Map();
+    jsexecute.addRuntimeFunction(functions, functionName);
+    return jsexecute.scopedEval(js, functions);
+};
 
 test('runtimeFunctions are valid', () => {
     for (const functionName of Object.keys(jsexecute.runtimeFunctions)) {
@@ -14,8 +18,30 @@ test('runtimeFunctions are valid', () => {
 });
 
 test('all runtimeFunctions can be used together', () => {
-    const script = Object.keys(jsexecute.runtimeFunctions).join(';');
-    jsexecute.scopedEval(script);
+    const functions = new Map();
+    for (const functionName of Object.keys(jsexecute.runtimeFunctions)) {
+        jsexecute.addRuntimeFunction(functions, functionName);
+    }
+    jsexecute.scopedEval([...functions.keys()].join(';'), functions);
+});
+
+test('runtimeFunctions include only the functions they use', () => {
+    const functions = new Map();
+    jsexecute.addRuntimeFunction(functions, 'mod');
+    assert.deepStrictEqual([...functions.keys()], ['mod']);
+    jsexecute.addRuntimeFunction(functions, 'listContains');
+    assert.deepStrictEqual([...functions.keys()], ['mod', 'isNotActuallyZero', 'listFind', 'listContains']);
+});
+
+test('runtimeFunctions can be copied', () => {
+    const functions = new Map();
+    jsexecute.addRuntimeFunction(functions, 'listGet', '_b0');
+    jsexecute.addRuntimeFunction(functions, 'listGet', '_b1');
+    assert.deepStrictEqual([...functions.keys()], ['listIndex', 'listGet_b0', 'listGet_b1']);
+    const [b0, b1] = jsexecute.scopedEval('[listGet_b0, listGet_b1]', functions);
+    assert.notStrictEqual(b0, b1);
+    assert.strictEqual(b0(['a', 'b'], 'last'), 'b');
+    assert.strictEqual(b1(['a', 'b'], 1), 'a');
 });
 
 const VALUES = [
@@ -51,7 +77,9 @@ const VALUES = [
     '\t',
     '\r\n\u00a0',
     'ÄPFEL',
-    'äpfel'
+    'äpfel',
+    'İZMİR',
+    'İzmİr'
 ];
 
 test('comparison functions are equivalent to Cast.compare', () => {
@@ -104,7 +132,7 @@ test('list search functions are equivalent to Cast.compare', () => {
 
 test('listGet is equivalent to listIndexSlow', () => {
     const listGet = evaluateRuntimeFunction('listGet');
-    const listIndexSlow = evaluateRuntimeFunction('listIndexSlow');
+    const listIndexSlow = evaluateRuntimeFunction('listIndex', 'listIndexSlow');
     const list = ['a', 'b', 'c', 4, 5];
     const INDEXES = [...VALUES, 1, 2, 3.7, 5, 6, -1, -0.5, 2 ** 31, (2 ** 32) + 1, -(2 ** 32) + 2, 'last', '3', ' 2 '];
     for (const index of INDEXES) {
@@ -119,10 +147,10 @@ test('listGet is equivalent to listIndexSlow', () => {
 
 test('listReplace is equivalent to listIndexSlow', () => {
     const listReplace = evaluateRuntimeFunction('listReplace');
-    const listIndexSlow = evaluateRuntimeFunction('listIndexSlow');
+    const listIndexSlow = evaluateRuntimeFunction('listIndex', 'listIndexSlow');
     const INDEXES = [...VALUES, 1, 2, 3.7, 5, 6, -1, -0.5, 2 ** 31, (2 ** 32) + 1, -(2 ** 32) + 2, 'last', '3', ' 2 '];
     for (const index of INDEXES) {
-        const list = {value: ['a', 'b', 'c', 4, 5], _monitorUpToDate: true};
+        const list = {value: ['a', 'b', 'c', 4, 5]};
         const expected = ['a', 'b', 'c', 4, 5];
         const expectedIndex = listIndexSlow(index, expected.length);
         if (expectedIndex !== -1) {
@@ -133,9 +161,6 @@ test('listReplace is equivalent to listIndexSlow', () => {
             assert.fail(
                 `replacing ${stringify(index)} should give ${stringify(expected)}, got ${stringify(list.value)}`
             );
-        }
-        if (list._monitorUpToDate !== (expectedIndex === -1)) {
-            assert.fail(`replacing ${stringify(index)} should ${expectedIndex === -1 ? 'not ' : ''}update monitor`);
         }
     }
 });

@@ -54,7 +54,6 @@ class IframeExtensionWorker {
         // Keep the closing tag out of source literals rewritten by single-HTML packagers.
         const scriptEnd = `${String.fromCharCode(60, 47)}script>`;
         const blob = new Blob([
-            // eslint-disable-next-line max-len
             `<!DOCTYPE html><body><script>window.__WRAPPED_IFRAME_ID__=${JSON.stringify(this.id)};${safeFrameSource}${scriptEnd}</body>`
         ], {
             type: 'text/html; charset=utf-8'
