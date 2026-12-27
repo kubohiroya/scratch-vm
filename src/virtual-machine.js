@@ -471,7 +471,8 @@ class VirtualMachine extends EventEmitter {
         }
 
         const validationPromise = new Promise((resolve, reject) => {
-            const validate = require('scratch-parser');
+            // A host can supply a parser that reuses a project it has already read.
+            const validate = this.projectParser || require('scratch-parser');
             // The second argument of false below indicates to the validator that the
             // input should be parsed/validated as an entire project (and not a single sprite)
             validate(input, false, (error, res) => {
@@ -1242,6 +1243,8 @@ class VirtualMachine extends EventEmitter {
 
     _updateBitmap (costume, bitmap, rotationCenterX, rotationCenterY, bitmapResolution) {
         if (!(costume && this.runtime && this.runtime.renderer)) return;
+        // A host can tell whether this is still the latest image once it has been encoded.
+        const isLatestImage = this.onCostumeImageUpdate?.(costume);
         if (costume && costume.broken) delete costume.broken;
 
         costume.rotationCenterX = rotationCenterX;
@@ -1270,6 +1273,7 @@ class VirtualMachine extends EventEmitter {
         canvas.toBlob(blob => {
             const reader = new FileReader();
             reader.addEventListener('loadend', () => {
+                if (isLatestImage?.() === false) return;
                 const storage = this.runtime.storage;
                 costume.dataFormat = storage.DataFormat.PNG;
                 costume.bitmapResolution = bitmapResolution;
@@ -1309,6 +1313,7 @@ class VirtualMachine extends EventEmitter {
     }
 
     _updateSvg (costume, svg, rotationCenterX, rotationCenterY) {
+        if (costume) this.onCostumeImageUpdate?.(costume);
         if (costume && costume.broken) delete costume.broken;
         if (costume && this.runtime && this.runtime.renderer) {
             costume.rotationCenterX = rotationCenterX;
