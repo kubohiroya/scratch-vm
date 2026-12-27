@@ -97,7 +97,6 @@ class ExtensionManager {
          * @type {Array<string>}
          */
         this.workerURLs = [];
-        this._hostSandboxErrorListeners = new Set();
 
         /**
          * Map of loaded extension URLs/IDs (equivalent for built-in extensions) to service name.
@@ -361,56 +360,6 @@ class ExtensionManager {
         } else {
             workerInfo.resolve();
         }
-    }
-
-    /**
-     * Expose an owned service boundary to a trusted host bundle. A host and this
-     * VM may have distinct module caches, so importing central-dispatch in the
-     * host is not sufficient. Service mutation is owned or explicitly staged for
-     * legacy replacement; unrelated registrations are never exposed or deleted.
-     * @returns {object} Stable, host-owned extension service port.
-     */
-    getExtensionServicePort () {
-        if (this._hostExtensionServicePort) return this._hostExtensionServicePort;
-        const owned = new Map();
-        const validName = name => typeof name === 'string' &&
-            /^unsandboxed\.[0-9]+\.[a-zA-Z][a-zA-Z0-9]{0,63}$/.test(name);
-        const port = Object.freeze({
-            version: 1,
-            observeSandboxErrors: listener => {
-                this._hostSandboxErrorListeners.add(listener);
-                return () => this._hostSandboxErrorListeners.delete(listener);
-            },
-            prepareLegacyReplacement: ids => require('./tw-host-legacy-replacement')(this, dispatch, ids, owned),
-            loadSandboxed: options => require('./tw-host-sandboxed-extension')(this, dispatch, options),
-            set (name, provider) {
-                if (!validName(name) || !provider || typeof provider !== 'object' ||
-                    Object.prototype.hasOwnProperty.call(dispatch.services, name)) {
-                    throw new Error('Invalid or conflicting host extension service');
-                }
-                dispatch.setServiceSync(name, provider);
-                owned.set(name, provider);
-            },
-            get (name) {
-                if (!owned.has(name)) return;
-                const provider = dispatch.services[name];
-                if (provider !== owned.get(name)) throw new Error('Host extension service ownership changed');
-                return provider;
-            },
-            remove (name, provider) {
-                if (!owned.has(name) || owned.get(name) !== provider) {
-                    throw new Error('Host extension service is not owned by this port');
-                }
-                const current = dispatch.services[name];
-                if (typeof current !== 'undefined' && current !== provider) {
-                    throw new Error('Host extension service ownership changed');
-                }
-                delete dispatch.services[name];
-                owned.delete(name);
-            }
-        });
-        Object.defineProperty(this, '_hostExtensionServicePort', {value: port});
-        return port;
     }
 
     /**

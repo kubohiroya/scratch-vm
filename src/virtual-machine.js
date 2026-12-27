@@ -6,7 +6,6 @@ if (typeof TextEncoder === 'undefined') {
 }
 const EventEmitter = require('events');
 const JSZip = require('@turbowarp/jszip');
-const useNativeProjectCompression = require('./serialization/tw-sb3-compression');
 
 const Buffer = require('buffer').Buffer;
 const centralDispatch = require('./dispatch/central-dispatch');
@@ -260,6 +259,34 @@ class VirtualMachine extends EventEmitter {
                 };
             }
         };
+    }
+
+    /**
+     * Parts of this VM a host builds its own services from. They are not a stable API.
+     * @returns {object} The modules this VM itself uses.
+     */
+    getHostParts () {
+        return {
+            dispatch: centralDispatch,
+            newBlockIds,
+            Thread: require('./engine/thread'),
+            Timer: require('./util/timer'),
+            Sequencer: require('./engine/sequencer'),
+            execute: require('./engine/execute'),
+            compilerExecute: require('./compiler/jsexecute'),
+            compatBlockUtility: require('./compiler/compat-block-utility'),
+            sb3: require('./serialization/sb3'),
+            createIframeWorker: () => new (require('./extension-support/tw-iframe-extension-worker'))()
+        };
+    }
+
+    /**
+     * Called with the project ZIP once it has every entry. A host may replace it.
+     * @param {JSZip} zip The project ZIP.
+     * @returns {JSZip} The ZIP to write.
+     */
+    finishProjectZip (zip) {
+        return zip;
     }
 
     /**
@@ -588,7 +615,7 @@ class VirtualMachine extends EventEmitter {
      * @returns {Promise<unknown>} Compressed sb3 file in a type determined by the type argument.
      */
     saveProjectSb3 (type) {
-        return useNativeProjectCompression(this._saveProjectZip()).generateAsync({
+        return this.finishProjectZip(this._saveProjectZip()).generateAsync({
             // Don't configure compression here. _saveProjectZip() will set it for each file.
             type: type || 'blob',
             mimeType: 'application/x.scratch.sb3'
@@ -601,7 +628,7 @@ class VirtualMachine extends EventEmitter {
      * See: https://stuk.github.io/jszip/documentation/api_streamhelper.html
      */
     saveProjectSb3Stream (type) {
-        return useNativeProjectCompression(this._saveProjectZip()).generateInternalStream({
+        return this.finishProjectZip(this._saveProjectZip()).generateInternalStream({
             type: type || 'arraybuffer',
             mimeType: 'application/x.scratch.sb3',
             compression: 'DEFLATE'
@@ -1622,28 +1649,18 @@ class VirtualMachine extends EventEmitter {
      * @return {!Promise} Promise that resolves when the extensions and blocks have been added.
      */
     shareBlocksToTarget (blocks, targetId, optFromTargetId) {
-        return this._shareBlocksToTarget(blocks, targetId, optFromTargetId, null);
-    }
-
-    /**
-     * Install blocks and report the IDs assigned by the VM.
-     * Both hooks run synchronously at the commit point, after extension loading.
-     * prepare receives decoded blocks and may return false to cancel before writing.
-     * @param {!object} blocks Standalone blocks and extension URLs.
-     * @param {string} targetId Destination target ID.
-     * @param {object} hooks Optional synchronous prepare and onCommitted callbacks.
-     * @returns {!Promise<?object>} The immutable receipt, or null when the destination is stale or cancelled.
-     */
-    shareBlocksToTargetWithReceipt (blocks, targetId, hooks = {}) {
-        return this._shareBlocksToTarget(blocks, targetId, null, hooks);
-    }
-
-    _shareBlocksToTarget (blocks, targetId, optFromTargetId, hooks) {
         const sb3 = require('./serialization/sb3');
 
         const {blocks: copiedBlocks, extensionURLs} = sb3.deserializeStandaloneBlocks(blocks);
+        newBlockIds(copiedBlocks);
         const target = this.runtime.getTargetById(targetId);
-        const fromTarget = optFromTargetId && this.runtime.getTargetById(optFromTargetId);
+
+        if (optFromTargetId) {
+            // If the blocks are being shared from another target,
+            // resolve any possible variable conflicts that may arise.
+            const fromTarget = this.runtime.getTargetById(optFromTargetId);
+            fromTarget.resolveVariableSharingConflictsWithTarget(copiedBlocks, target);
+        }
 
         // Create a unique set of extensionIds that are not yet loaded
         const extensionIDs = new Set(copiedBlocks
@@ -1653,38 +1670,10 @@ class VirtualMachine extends EventEmitter {
         );
 
         return this._loadExtensions(extensionIDs, extensionURLs).then(() => {
-            if (!target || this.runtime.getTargetById(targetId) !== target ||
-                (optFromTargetId && (!fromTarget || this.runtime.getTargetById(optFromTargetId) !== fromTarget))) {
-                return null;
-            }
-            if (hooks && hooks.prepare && !hooks.prepare(copiedBlocks)) return null;
-            if (this.runtime.getTargetById(targetId) !== target) return null;
-
-            newBlockIds(copiedBlocks);
-            const blockIds = copiedBlocks.map(block => block.id);
-            if (new Set(blockIds).size !== blockIds.length ||
-                blockIds.some(id => id === '__proto__' || target.blocks.getBlock(id))) {
-                throw new Error('Could not allocate unique IDs for copied blocks');
-            }
-
-            if (fromTarget) fromTarget.resolveVariableSharingConflictsWithTarget(copiedBlocks, target);
-            copiedBlocks.forEach(block => target.blocks.createBlock(block, Boolean(hooks)));
-            if (!hooks) {
-                target.blocks.updateTargetSpecificBlocks(target.isStage);
-                return;
-            }
-
-            target.blocks.updateTargetSpecificBlocks(target.isStage, copiedBlocks);
-            const receipt = Object.freeze({
-                blockIds: Object.freeze(blockIds),
-                rootBlockIds: Object.freeze(copiedBlocks.filter(block => block.topLevel).map(block => block.id))
+            copiedBlocks.forEach(block => {
+                target.blocks.createBlock(block);
             });
-            try {
-                if (hooks.onCommitted) hooks.onCommitted(receipt);
-            } finally {
-                if (blockIds.length) target.blocks.emitProjectChanged();
-            }
-            return receipt;
+            target.blocks.updateTargetSpecificBlocks(target.isStage);
         });
     }
 

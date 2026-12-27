@@ -30,9 +30,18 @@ class ExtensionWorker {
 
         dispatch.waitForConnection.then(() => {
             dispatch.call('extensions', 'allocateWorker').then(async x => {
-                const [id, extension, diagnosticSource] = x;
+                const [id, extension, reportStack] = x;
                 this.workerId = id;
-                dispatch.diagnosticSource = diagnosticSource;
+                if (reportStack) {
+                    // The host finds the failing line of the extension it is developing in the stack.
+                    dispatch.describeError = error => {
+                        try {
+                            return {stack: String(error.stack)};
+                        } catch {
+                            return null;
+                        }
+                    };
+                }
 
                 try {
                     await loadScripts(extension);
