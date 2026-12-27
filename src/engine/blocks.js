@@ -1019,9 +1019,9 @@ class Blocks {
     /**
      * Keep blocks up to date after they are shared between targets.
      * @param {boolean} isStage If the new target is a stage.
-     * @param {Array<object>|object} blocks The blocks to update.
      */
-    updateTargetSpecificBlocks (isStage, blocks = this._blocks) {
+    updateTargetSpecificBlocks (isStage) {
+        const blocks = this._blocks;
         for (const blockId in blocks) {
             if (isStage && blocks[blockId].opcode === 'event_whenthisspriteclicked') {
                 blocks[blockId].opcode = 'event_whenstageclicked';

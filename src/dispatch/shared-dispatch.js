@@ -207,16 +207,11 @@ class SharedDispatch {
                 promise.then(
                     result => worker.postMessage({responseId: message.responseId, result}),
                     error => worker.postMessage({
-                        responseId: message.responseId,
-                        ...this._errorResponse(error, message)
+                        responseId: message.responseId, error: `${error}`, ...this.describeError?.(error)
                     })
                 );
             }
         }
-    }
-
-    _errorResponse (error) {
-        return {error: String(error)};
     }
 
     /**

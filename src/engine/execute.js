@@ -599,7 +599,7 @@ const execute = function (sequencer, thread) {
     }
 };
 
-// tw: shared with tw-thread-execution-port, which restores it after a nested run.
+// A host that runs a thread from inside a block restores this afterwards.
 execute.blockUtility = blockUtility;
 
 module.exports = execute;
