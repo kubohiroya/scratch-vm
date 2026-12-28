@@ -1251,8 +1251,6 @@ const parseScratchObject = function (object, runtime, extensions, zip, assets) {
         // Fix various things that spork broke.
         fixSporkCompatibility(object.blocks);
         // Take another pass to create objects and add extensions
-        // Restoring saved blocks is not a project edit.
-        blocks.forceNoGlow = true;
         for (const blockId in object.blocks) {
             if (!Object.prototype.hasOwnProperty.call(object.blocks, blockId)) continue;
             const blockJSON = object.blocks[blockId];
@@ -1264,7 +1262,6 @@ const parseScratchObject = function (object, runtime, extensions, zip, assets) {
                 extensions.extensionIDs.add(extensionID);
             }
         }
-        blocks.forceNoGlow = false;
     }
     // Costumes from JSON.
     const {costumePromises} = assets;
