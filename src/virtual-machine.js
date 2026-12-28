@@ -267,25 +267,11 @@ class VirtualMachine extends EventEmitter {
     getHostParts () {
         return {
             dispatch: centralDispatch,
-            newBlockIds,
-            Thread: require('./engine/thread'),
-            Timer: require('./util/timer'),
-            Sequencer: require('./engine/sequencer'),
             execute: require('./engine/execute'),
             compilerExecute: require('./compiler/jsexecute'),
             compatBlockUtility: require('./compiler/compat-block-utility'),
-            sb3: require('./serialization/sb3'),
             createIframeWorker: () => new (require('./extension-support/tw-iframe-extension-worker'))()
         };
-    }
-
-    /**
-     * Called with the project ZIP once it has every entry. A host may replace it.
-     * @param {JSZip} zip The project ZIP.
-     * @returns {JSZip} The ZIP to write.
-     */
-    finishProjectZip (zip) {
-        return zip;
     }
 
     /**
@@ -614,7 +600,7 @@ class VirtualMachine extends EventEmitter {
      * @returns {Promise<unknown>} Compressed sb3 file in a type determined by the type argument.
      */
     saveProjectSb3 (type) {
-        return this.finishProjectZip(this._saveProjectZip()).generateAsync({
+        return this._saveProjectZip().generateAsync({
             // Don't configure compression here. _saveProjectZip() will set it for each file.
             type: type || 'blob',
             mimeType: 'application/x.scratch.sb3'
@@ -627,7 +613,7 @@ class VirtualMachine extends EventEmitter {
      * See: https://stuk.github.io/jszip/documentation/api_streamhelper.html
      */
     saveProjectSb3Stream (type) {
-        return this.finishProjectZip(this._saveProjectZip()).generateInternalStream({
+        return this._saveProjectZip().generateInternalStream({
             type: type || 'arraybuffer',
             mimeType: 'application/x.scratch.sb3',
             compression: 'DEFLATE'
@@ -1334,7 +1320,6 @@ class VirtualMachine extends EventEmitter {
     }
 
     _updateSvg (costume, svg, rotationCenterX, rotationCenterY) {
-        if (costume) this.onCostumeImageUpdate?.(costume);
         if (costume && costume.broken) delete costume.broken;
         if (costume && this.runtime && this.runtime.renderer) {
             costume.rotationCenterX = rotationCenterX;
@@ -1909,14 +1894,12 @@ class VirtualMachine extends EventEmitter {
     /**
      * Remove a target from a drag state, so blocks may begin affecting X/Y position again
      * @param {string} targetId The id for the target to remove from the drag state
-     * @param {boolean} [selectTarget=true] Whether to select the dragged sprite for editing
      */
-    stopDrag (targetId, selectTarget = true) {
+    stopDrag (targetId) {
         const target = this.runtime.getTargetById(targetId);
         if (target) {
             this._dragTarget = null;
             target.stopDrag();
-            if (!selectTarget) return;
             this.setEditingTarget(target.sprite && target.sprite.clones[0] ?
                 target.sprite.clones[0].id : target.id);
         }
