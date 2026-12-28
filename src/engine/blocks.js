@@ -609,9 +609,8 @@ class Blocks {
     /**
      * Block management: create blocks and scripts from a `create` event
      * @param {!object} block Blockly create event to be processed
-     * @param {boolean} deferProjectChanged Whether the caller will notify after a batch.
      */
-    createBlock (block, deferProjectChanged = false) {
+    createBlock (block) {
         // Does the block already exist?
         // Could happen, e.g., for an unobscured shadow.
         if (Object.prototype.hasOwnProperty.call(this._blocks, block.id)) {
@@ -632,7 +631,9 @@ class Blocks {
 
         this.resetCache();
 
-        if (!deferProjectChanged) this.emitProjectChanged();
+        // A new block was actually added to the block container,
+        // emit a project changed event
+        this.emitProjectChanged();
     }
 
     /**
