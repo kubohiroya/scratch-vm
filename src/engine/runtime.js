@@ -2027,20 +2027,11 @@ class Runtime extends EventEmitter {
         }
 
         // tw: compile new threads. Do not attempt to compile monitor threads.
-        if (!(opts && opts.updateMonitor) && this.compilerOptions.enabled && !this.blockExecutionObserver) {
+        if (!(opts && opts.updateMonitor) && this.compilerOptions.enabled) {
             thread.tryCompile();
         }
 
         return thread;
-    }
-
-    /**
-     * Observe interpreted commands for an isolated playtest. A paused observer
-     * holds the current threads in place until the owner resumes the session.
-     * @param {?object} observer Before/after callbacks and the paused state.
-     */
-    setBlockExecutionObserver (observer) {
-        this.blockExecutionObserver = observer;
     }
 
     /**
@@ -2069,7 +2060,7 @@ class Runtime extends EventEmitter {
         newThread.blockContainer = thread.blockContainer;
         newThread.pushStack(thread.topBlock);
         // tw: when a thread is restarted, we have to check whether the previous script was attempted to be compiled.
-        if (thread.triedToCompile && this.compilerOptions.enabled && !this.blockExecutionObserver) {
+        if (thread.triedToCompile && this.compilerOptions.enabled) {
             newThread.tryCompile();
         }
         if (!newThread.stackClick && !newThread.updateMonitor) {
@@ -2215,7 +2206,6 @@ class Runtime extends EventEmitter {
      */
     startHats (requestedHatOpcode,
         optMatchFields, optTarget) {
-        if (this.blockExecutionObserver?.paused) return [];
         if (!Object.prototype.hasOwnProperty.call(this._hats, requestedHatOpcode)) {
             // No known hat with this opcode.
             return;
@@ -2543,7 +2533,6 @@ class Runtime extends EventEmitter {
      * inactive threads after each iteration.
      */
     _step () {
-        if (this.blockExecutionObserver?.paused) return;
         if (this.sampler.enableBasic) this.sampler.pc[0] = Sampler.RUNTIME;
 
         if (this.interpolationEnabled) {
