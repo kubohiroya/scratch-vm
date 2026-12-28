@@ -48,22 +48,17 @@ class IframeExtensionWorker {
         this.iframe.allow = generateAllow();
         document.body.appendChild(this.iframe);
 
-        this._boundWindowMessage = this._onWindowMessage.bind(this);
-        window.addEventListener('message', this._boundWindowMessage);
-        const safeFrameSource = frameSource.replace(/<\/script/gi, '<\\/script');
-        // Keep the closing tag out of source literals rewritten by single-HTML packagers.
-        const scriptEnd = `${String.fromCharCode(60, 47)}script>`;
+        window.addEventListener('message', this._onWindowMessage.bind(this));
         const blob = new Blob([
-            `<!DOCTYPE html><body><script>window.__WRAPPED_IFRAME_ID__=${JSON.stringify(this.id)};${safeFrameSource}${scriptEnd}</body>`
+            `<!DOCTYPE html><body><script>window.__WRAPPED_IFRAME_ID__=${JSON.stringify(this.id)};${frameSource}</script></body>`
         ], {
             type: 'text/html; charset=utf-8'
         });
-        this.objectURL = URL.createObjectURL(blob);
-        this.iframe.src = this.objectURL;
+        this.iframe.src = URL.createObjectURL(blob);
     }
 
     _onWindowMessage (e) {
-        if (!e.data || e.source !== this.iframe.contentWindow || e.data.vmIframeId !== this.id) {
+        if (!e.data || e.data.vmIframeId !== this.id) {
             return;
         }
         if (e.data.ready) {
@@ -82,14 +77,6 @@ class IframeExtensionWorker {
 
     onmessage () {
         // Should be overridden
-    }
-
-    terminate () {
-        window.removeEventListener('message', this._boundWindowMessage);
-        this.iframe.remove();
-        URL.revokeObjectURL(this.objectURL);
-        this.queuedMessages.length = 0;
-        this.onmessage = () => {};
     }
 
     postMessage (data, transfer) {
