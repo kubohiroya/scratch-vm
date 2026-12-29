@@ -271,6 +271,12 @@ class VirtualMachine extends EventEmitter {
             compilerExecute: require('./compiler/jsexecute'),
             compatBlockUtility: require('./compiler/compat-block-utility'),
             ScriptTreeGenerator: require('./compiler/irgen').ScriptTreeGenerator,
+            compiler: {
+                ...require('./compiler/irgen'),
+                ...require('./compiler/intermediate'),
+                ...require('./compiler/enums'),
+                JSGenerator: require('./compiler/jsgen')
+            },
             createIframeWorker: () => new (require('./extension-support/tw-iframe-extension-worker'))()
         };
     }
