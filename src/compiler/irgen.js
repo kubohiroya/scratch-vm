@@ -1272,6 +1272,7 @@ class ScriptTreeGenerator {
         const inputs = {};
         const fields = {};
         for (const name of Object.keys(block.inputs)) {
+            if (name.startsWith('SUBSTACK')) continue;
             inputs[name] = this.descendInputOfBlock(block, name, true);
         }
         for (const name of Object.keys(block.fields)) {
