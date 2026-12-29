@@ -262,6 +262,8 @@ class Sequencer {
                 const stackFrame = thread.peekStackFrame();
                 isWarpMode = stackFrame.warpMode;
 
+                // Set by startBranch(n, 'immediate'): run the block again without yielding, unless stuck.
+                if (stackFrame.isLoop === 'immediate' && this.timer.timeElapsed() <= Sequencer.WARP_TIME) continue;
                 if (stackFrame.isLoop) {
                     // The current level of the stack is marked as a loop.
                     // Return to yield for the frame/tick in general.
