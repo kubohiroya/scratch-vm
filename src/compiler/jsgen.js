@@ -588,6 +588,7 @@ class JSGenerator {
                 }
                 this.source += '}\n'; // close switch
                 this.source += `if (!${branchVariable}.isLoop) break;\n`;
+                this.source += `if (${branchVariable}.isLoop === 'immediate' && !${this.use('isStuck')}()) continue;\n`;
                 this.yieldLoop();
                 this.source += '}\n'; // close while
             } else {
